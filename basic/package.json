@@ -1,0 +1,12 @@
+{
+  "name": "electron-empty-app",
+  "version": "0.1.0",
+  "description": "A minimal Electron project scaffold.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^37.2.1"
+  }
+}
