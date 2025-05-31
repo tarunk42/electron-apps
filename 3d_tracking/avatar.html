@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Avatar3D</title>
+
+  <!-- Canvas always fills window -->
+  <style>
+    html,body{margin:0;height:100%;overflow:hidden;background:#000;}
+    #scene{width:100%;height:100%;display:block}
+    #resetBtn{
+      position:fixed;top:10px;right:10px;z-index:10;
+      padding:6px 12px;border:none;border-radius:4px;
+      background:#ff5555;color:#fff;font:600 12px/1 sans-serif;
+      cursor:pointer;opacity:.85
+    }
+    #resetBtn:hover{opacity:1}
+  </style>
+
+  <!-- import-map so browser can resolve “three” -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three":                "./node_modules/three/build/three.module.js",
+      "three/examples/jsm/":  "./node_modules/three/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+
+<body>
+  <canvas id="scene"></canvas>
+  <button id="resetBtn">Reset&nbsp;Avatar</button>
+
+  <!-- ES-module renderer -->
+  <script type="module" src="avatar_renderer.js"></script>
+</body>
+</html>

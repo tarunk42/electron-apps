@@ -1,0 +1,14 @@
+{
+  "name": "electron-face-mesh",
+  "version": "1.0.0",
+  "main": "main.js",
+  "scripts": { "start": "electron ." },
+
+  "devDependencies": {
+    "electron": "^30.0.0"
+  },
+  "dependencies": {
+    "@mediapipe/face_mesh": "^0.4.1633559619",
+    "@mediapipe/drawing_utils": "^0.3.1675466124"
+  }
+}
