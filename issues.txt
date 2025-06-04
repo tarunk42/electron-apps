@@ -1,0 +1,36 @@
+### Debug timeline – what broke, why it broke, the wrong assumptions we made, and the final fix
+
+| #     | Symptom / error                                                                                 | Hidden root-cause                                                                                                            | Wrong assumption we made                                   | How we eventually fixed it                                                                                                                                                                     |
+| ----- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1** | **Blank window + `ERR_FILE_NOT_FOUND`** for paths like `/node_modules/@mediapipe/...`           | We prepended a leading “/”, so Chromium looked at `file:///node_modules` **root of the disk** instead of our project folder. | “`/node_modules/...`” would resolve like a browser URL.    | Used **relative paths** (`./node_modules/...`) or CDN links.                                                                                                                                   |
+| **2** | `holistic_connections.js` 404                                                                   | Newer **`@mediapipe/holistic` bundle no longer ships that file**; connector arrays live only in typings.                     | The file was still in the package.                         | Stopped importing it and got connector arrays from the correct packages (`pose`, `hands`, `face_mesh`) instead.                                                                                |
+| **3** | `does not provide an export named ‘POSE_CONNECTIONS’/‘HAND_CONNECTIONS’/‘FACEMESH_TESSELATION’` | Those arrays are defined **only in `.d.ts`**; they’re **not exported at runtime**.                                           | Anything in typings must be a real JS export.              | Loaded them via the **global** variables that the plain-script bundles register, or pasted the array by hand.                                                                                  |
+| **4** | `npm ERR ETARGET` – “no matching version” for `@mediapipe/face_mesh@0.5…`                       | Latest face-mesh on NPM is **0.4.x**.                                                                                        | All Mediapipe packages share identical version numbers.    | Pinned each package to a real, published tag (`pose` 0.5.x, `face_mesh` 0.4.x, etc.).                                                                                                          |
+| **5** | Import/export loop hell – every change produced a new missing export                            | Mixing **ES-module `import`** syntax with **classic UMD/closure scripts**.                                                   | The bundles under `node_modules` were usable via `import`. | Loaded Mediapipe via **plain `<script>` tags** and accessed the globals (`Pose`, `FaceMesh`, `drawConnectors`, …).                                                                             |
+| **6** | Camera feed ran but **skeleton/video mis-aligned (mirrored)**                                   | We kept `selfieMode: true` (expects mirrored input) yet showed raw camera frames.                                            | Pose was wrong, not the video.                             | Picked **one strategy**:<br>• Flip the canvas with `transform: scaleX(-1)` **and** keep `selfieMode: true` **(mirror view)**, **or**<br>• Keep canvas un-mirrored and set `selfieMode: false`. |
+| **7** | General confusion about versioned assets (.wasm, .data) not loading                             | `locateFile` wasn’t told where to find model assets.                                                                         | Mediapipe auto-locates files.                              | Passed `locateFile: f => './node_modules/@mediapipe/package/'+f` in every constructor.                                                                                                         |
+| **8** | Performance hiccups / weird texture orientation                                                 | We piped frames through WebGL without mirroring logic early on.                                                              | The WebGL helper handled mirroring automatically.          | Simplified to **2-D canvas drawImage → Mediapipe** path and mirrored only once.                                                                                                                |
+
+### Key lessons
+
+1. **Classic script vs. ES-module matters**
+   Mediapipe’s NPM bundles are *not* ES modules; treat them like old-school scripts.
+
+2. **Type definitions ≠ runtime exports**
+   If it’s only in `.d.ts`, assume it’s compile-time sugar, not live JS.
+
+3. **Always verify package versions with `npm info`**
+   Avoid pinning to imaginary tags.
+
+4. **Start tiny, layer features**
+   A working pose-only scaffold flushed out import/path issues before we piled on holistic + face + hands.
+
+5. **Flip once, not twice**
+   Coordinate `selfieMode` with CSS transforms.
+
+With those fixes we now have two clean Electron demos:
+
+* **Pose-only tracker** – uses `@mediapipe/pose` + `drawing_utils` (see `pose_electron_app.txt`).&#x20;
+* **Face-Mesh tracker** – uses `@mediapipe/face_mesh` + `drawing_utils` (see `face_mesh_electron_app.txt`).&#x20;
+
+Both load via plain scripts, grant the camera automatically, and can be mirrored or not with a one-line change.

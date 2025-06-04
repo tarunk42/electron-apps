@@ -1,0 +1,144 @@
+main.js:
+const { app, BrowserWindow, session } = require('electron');
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 960,
+    height: 720,
+    webPreferences: {
+      contextIsolation: false,
+      nodeIntegration: true,
+      webSecurity: false
+    }
+  });
+
+  win.loadFile('index.html');
+  win.webContents.openDevTools({ mode: 'detach' });
+}
+
+app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) =>
+    cb(perm === 'media')          // auto-grant camera
+  );
+  createWindow();
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
+
+package.json:
+{
+  "name": "electron-pose-tracker",
+  "version": "1.0.0",
+  "main": "main.js",
+  "scripts": { "start": "electron ." },
+
+  "devDependencies": {
+    "electron": "^30.0.0"
+  },
+  "dependencies": {
+    "@mediapipe/pose": "^0.5.1675469404",
+    "@mediapipe/drawing_utils": "^0.3.1675466124"
+  }
+}
+
+renderer.js:
+// globals from Mediapipe scripts:
+const { Pose } = window;                // constructor
+const { drawConnectors, drawLandmarks } = window;
+
+const POSE_CONNECTIONS = window.POSE_CONNECTIONS;
+
+const video  = document.getElementById('video');
+const canvas = document.getElementById('output');
+const ctx    = canvas.getContext('2d');
+const status = document.getElementById('status');
+const setStatus = txt => { status.textContent = txt; console.log('[status]', txt); };
+
+/* ── webcam ─────────────────────────────────────────── */
+setStatus('requesting camera…');
+navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+  .then(stream => {
+    video.srcObject = stream;
+    setStatus('camera stream acquired – waiting for first frame…');
+  })
+  .catch(err => setStatus(`camera error: ${err.name}`));
+
+/* ── once video metadata ready ─────────────────────── */
+video.addEventListener('loadeddata', () => {
+  canvas.width  = video.videoWidth  || 640;
+  canvas.height = video.videoHeight || 480;
+  setStatus(`camera started (${canvas.width}×${canvas.height}) – loading model…`);
+  startPose();
+});
+
+/* ── pose setup ─────────────────────────────────────── */
+function startPose () {
+  const pose = new Pose({
+    locateFile: f => `./node_modules/@mediapipe/pose/${f}`
+  });
+
+  pose.setOptions({
+    modelComplexity : 1,
+    smoothLandmarks : true,
+    selfieMode      : false
+  });
+
+  pose.onResults(onResults);
+
+  setStatus('model loaded – tracking…');
+
+  async function loop () {
+    if (video.readyState >= 2) await pose.send({ image: video });
+    requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+/* ── draw every results packet ─────────────────────── */
+function onResults ({ poseLandmarks }) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+  if (poseLandmarks) {
+    drawConnectors(ctx, poseLandmarks, POSE_CONNECTIONS, { lineWidth: 3 });
+    drawLandmarks (ctx, poseLandmarks,                   { radius:    4 });
+  }
+}
+
+
+index.html:
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Electron Pose Tracker</title>
+  <style>
+    body { margin:0; background:#111; font-family:sans-serif; overflow:hidden; }
+    #wrap  { position:relative; width:100%; height:100vh; }
+    video,canvas { position:absolute; inset:0; width:100%; height:100%; }
+    #header { position:absolute; top:1rem; left:1rem; color:#fff; z-index:2; }
+    #status { font-size:.9rem; margin-top:.4rem; color:#0af; }
+  </style>
+
+  <!-- Mediapipe runtime scripts (NON-module) -->
+  <script src="./node_modules/@mediapipe/pose/pose.js"></script>
+  <script src="./node_modules/@mediapipe/drawing_utils/drawing_utils.js"></script>
+</head>
+
+<body>
+  <div id="wrap">
+    <div id="header">
+      <h1 style="margin:0">Pose tracking</h1>
+      <div id="status">initialising…</div>
+    </div>
+    <video id="video" autoplay muted playsinline></video>
+    <canvas id="output"></canvas>
+  </div>
+
+  <!-- Our logic (no imports) -->
+  <script src="renderer.js"></script>
+</body>
+</html>

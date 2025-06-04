@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>MediaPipe Tracker</title>
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background: #000;
+        overflow: hidden;
+      }
+      #panel {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        z-index: 2;
+        color: #0f0; /* simple FPS read‑out */
+        font-family: monospace;
+        font-size: 12px;
+      }
+      #output, #video {
+        width: 100vw;
+        height: 100vh;
+        object-fit: cover;
+      }
+      /* Show the underlying video for debugging */
+      #video { opacity: 0.2; }
+    </style>
+  </head>
+  <body>
+    <div id="panel"></div>
+    <video id="video" playsinline muted></video>
+    <canvas id="output"></canvas>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+    <script src="renderer.js"></script>
+  </body>
+</html>
